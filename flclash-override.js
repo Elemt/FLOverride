@@ -40,17 +40,15 @@ const main = (config) => {
     "store-selected": true,
     "store-fake-ip": true
   };
-  // ================================================================
-  // 3. DNS
+ // ================================================================
+  // 3. DNS (防泄露 + 防 DoH 域名污染)
   // ================================================================
   config["dns"] = {
     "enable": true,
-    // Android 非 root 无法监听 53，FlClash 走 TUN 劫持即可
     "listen": "127.0.0.1:1053",
     "prefer-h3": false,
     "ipv6": false,
     "enhanced-mode": "fake-ip",
-    // 不能和 TUN 的 172.19.0.1/30 重叠
     "fake-ip-range": "198.18.0.1/16",
     "fake-ip-filter": [
       "+.lan",
@@ -60,6 +58,7 @@ const main = (config) => {
       "time.*.com",
       "time.*.gov",
       "pool.ntp.org",
+      "+.ntp.org.cn",
       "+.push.apple.com",
       "mesu.apple.com",
       "swscan.apple.com",
@@ -67,36 +66,36 @@ const main = (config) => {
       "connectivitycheck.gstatic.com",
       "connectivitycheck.android.com",
       "www.msftconnecttest.com",
-      "www.msftncsi.com"
+      "www.msftncsi.com",
+      "dns.msftncsi.com",
+      "+.stun.*.*",
+      "+.stun.*.*.*",
+      "localhost.ptlogin2.qq.com"
     ],
-    // DNS 查询按分流规则出站：国外域名的 DNS 走代理
     "respect-rules": true,
     "default-nameserver": [
       "223.5.5.5",
       "119.29.29.29"
     ],
-    // 默认（国外/未知域名）用国外 DoH，经代理发出
+    // 改用纯 IP 的 DoH，避免 default-nameserver 解析 dns.google 时被污染
     "nameserver": [
-      "https://cloudflare-dns.com/dns-query",
-      "https://dns.google/dns-query"
+      "https://1.1.1.1/dns-query",
+      "https://8.8.8.8/dns-query"
     ],
-    // 只有国内域名才问国内 DNS
     "nameserver-policy": {
       "geosite:cn,private": [
-        "https://dns.alidns.com/dns-query",
+        "https://223.5.5.5/dns-query",
         "https://doh.pub/dns-query"
       ]
     },
-    // 解析节点域名，必须直连，避免死循环
     "proxy-server-nameserver": [
-      "https://dns.alidns.com/dns-query",
+      "https://223.5.5.5/dns-query",
       "https://doh.pub/dns-query"
     ],
     "direct-nameserver": [
-      "https://dns.alidns.com/dns-query",
+      "https://223.5.5.5/dns-query",
       "https://doh.pub/dns-query"
     ]
-    // 已删除 fallback / fallback-filter：并发问国内外 DNS 会导致泄露
   };
   // ================================================================
   // 4. TUN (Android & PC 通用)
@@ -104,14 +103,14 @@ const main = (config) => {
   config["tun"] = {
     "enable": true,
     "device": "FlClash",
-    "stack": "gvisor",
+    "stack": "mixed",
     "dns-hijack": [
       "any:53",
       "tcp://any:53"
     ],
     "auto-route": true,
-    "auto-detect-interface": true, // 电脑端防回环必需，安卓端完全兼容
-    "strict-route": true,
+    "auto-detect-interface": true,
+    "strict-route": true, // 若 Windows 开 TUN 仍断网，仅将此项改为 false
     "mtu": 1500,
     "inet4-address": [
       "172.19.0.1/30"
