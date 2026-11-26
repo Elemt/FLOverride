@@ -99,7 +99,7 @@ const main = (config) => {
     // 已删除 fallback / fallback-filter：并发问国内外 DNS 会导致泄露
   };
   // ================================================================
-  // 4. TUN
+  // 4. TUN (Android & PC 通用)
   // ================================================================
   config["tun"] = {
     "enable": true,
@@ -110,9 +110,9 @@ const main = (config) => {
       "tcp://any:53"
     ],
     "auto-route": true,
-    "auto-detect-interface": false,
+    "auto-detect-interface": true, // 电脑端防回环必需，安卓端完全兼容
     "strict-route": true,
-    "mtu": 1280,
+    "mtu": 1500,
     "inet4-address": [
       "172.19.0.1/30"
     ],
