@@ -1,38 +1,21 @@
 const main = (config) => {
   // ================================================================
-  // FlClash / Mihomo Perfect-Rules v1.0
-  //
-  // Architecture:
-  //
-  //   Airport Subscription
-  //          ↓
-  //   Preserve Airport Basic Groups
-  //          ↓
-  //   Dynamic Region Groups
-  //          ↓
-  //   Perfect-Rules Service Groups
-  //          ↓
-  //   Remote Rule Providers
-  //
-  // ================================================================
-  // ================================================================
-  // 1. Basic configuration
+  // 1. 基础配置
   // ================================================================
   config["mixed-port"] = 7890;
   config["mode"] = "rule";
   config["unified-delay"] = true;
   config["tcp-concurrent"] = true;
   config["log-level"] = "error";
-  // Disable IPv6 to prevent IPv4 / IPv6 exit mismatch.
   config["ipv6"] = false;
   config["allow-lan"] = false;
   config["find-process-mode"] = "always";
   config["keep-alive-interval"] = 30;
   config["keep-alive-idle"] = 30;
   config["disable-keep-alive"] = false;
-  // 规则集里大量使用 GEOSITE，保持 geo 数据库自动更新
   config["geo-auto-update"] = true;
   config["geo-update-interval"] = 24;
+
   // ================================================================
   // 2. Profile
   // ================================================================
@@ -40,8 +23,9 @@ const main = (config) => {
     "store-selected": true,
     "store-fake-ip": true
   };
- // ================================================================
-  // 3. DNS (防泄露 + 防 DoH 域名污染)
+
+  // ================================================================
+  // 3. DNS (严格防泄露 + Fake-IP)
   // ================================================================
   config["dns"] = {
     "enable": true,
@@ -77,7 +61,6 @@ const main = (config) => {
       "223.5.5.5",
       "119.29.29.29"
     ],
-    // 改用纯 IP 的 DoH，避免 default-nameserver 解析 dns.google 时被污染
     "nameserver": [
       "https://1.1.1.1/dns-query",
       "https://8.8.8.8/dns-query"
@@ -97,8 +80,9 @@ const main = (config) => {
       "https://doh.pub/dns-query"
     ]
   };
+
   // ================================================================
-  // 4. TUN (Android & PC 通用)
+  // 4. TUN 虚拟网卡（开启严格路由，防止断线时流量泄漏至物理网卡）
   // ================================================================
   config["tun"] = {
     "enable": true,
@@ -110,7 +94,7 @@ const main = (config) => {
     ],
     "auto-route": true,
     "auto-detect-interface": true,
-    "strict-route": true, // 若 Windows 开 TUN 仍断网，仅将此项改为 false
+    "strict-route": true,
     "mtu": 1500,
     "inet4-address": [
       "172.19.0.1/30"
@@ -118,8 +102,9 @@ const main = (config) => {
     "auto-redirect": false,
     "disable-icmp-forwarding": true
   };
+
   // ================================================================
-  // 5. Sniffer
+  // 5. Sniffer 域名嗅探
   // ================================================================
   config["sniffer"] = {
     "enable": true,
@@ -127,32 +112,18 @@ const main = (config) => {
     "force-dns-mapping": true,
     "override-destination": true,
     "sniff": {
-      "HTTP": {
-        "ports": [
-          80,
-          "8080-8880"
-        ]
-      },
-      "TLS": {
-        "ports": [
-          443,
-          8443
-        ]
-      },
-      "QUIC": {
-        "ports": [
-          443,
-          8443
-        ]
-      }
+      "HTTP": { "ports": [80, "8080-8880"] },
+      "TLS": { "ports": [443, 8443] },
+      "QUIC": { "ports": [443, 8443] }
     },
     "skip-domain": [
       "+.push.apple.com",
       "+.mijia.cloud"
     ]
   };
+
   // ================================================================
-  // 6. NTP
+  // 6. NTP 时间同步
   // ================================================================
   config["ntp"] = {
     "enable": true,
@@ -161,348 +132,40 @@ const main = (config) => {
     "port": 123,
     "interval": 30
   };
+
   // ================================================================
-  // 7. Original airport proxies
+  // 7. 提取订阅中的所有单个节点
   // ================================================================
-  const originalProxies = Array.isArray(config["proxies"])
-    ? config["proxies"]
-    : [];
-  const proxyNames = [];
-  originalProxies.forEach((proxy) => {
-    if (proxy && proxy.name) {
-      proxyNames.push(proxy.name);
-    }
-  });
+  const originalProxies = Array.isArray(config["proxies"]) ? config["proxies"] : [];
+  const proxyNames = originalProxies
+    .filter((proxy) => proxy && proxy.name)
+    .map((proxy) => proxy.name);
+
   // ================================================================
-  // 8. Original airport proxy groups
+  // 8. 图标配置
   // ================================================================
-  const originalGroups = Array.isArray(config["proxy-groups"])
-    ? config["proxy-groups"]
-    : [];
-  // ================================================================
-  // 9. Perfect-Rules icon CDN
-  // ================================================================
-  const iconBaseURL =
-    "https://cdn.jsdelivr.net/gh/Elemt/Perfect-Rules@main/Clash/icons/";
+  const iconBaseURL = "https://cdn.jsdelivr.net/gh/Elemt/Perfect-Rules@main/Clash/icons/";
   const groupIcons = {
     "一键代理": "Proxy.png",
     "国内直连": "China.png",
-    "AI": "AI.png",
-    "MEXC": "Taiwan.png",
-    "广告拦截": "Other.png",
-    "加密货币": "Other.png",
-    "Disney": "Other.png",
-    "Steam下载": "Steam.png",
-    "YouTube": "YouTube.png",
+    "Claude": "AI.png",
+    "ChatGPT": "AI.png",
     "Google": "Google.png",
     "GitHub": "GitHub.png",
-    "网络检测": "Network-test.png",
-    "Netflix": "Netflix.png",
-    "Spotify": "Spotify.png",
-    "Steam": "Steam.png",
     "Telegram": "Telegram.png",
-    "TikTok": "TikTok.png",
     "Apple": "Apple.png",
     "Microsoft": "Microsoft.png",
-    "香港": "Hong_Kong.png",
-    "台湾": "Taiwan.png",
-    "日本": "Japan.png",
-    "新加坡": "Singapore.png",
-    "韩国": "Korea.png",
-    "菲律宾": "Other.png",
-    "美国": "United_States.png",
-    "加拿大": "Other.png",
-    "英国": "Other.png",
-    "其他地区": "Other.png"
+    "流媒体": "Netflix.png",
+    "广告拦截": "Other.png"
   };
   function getGroupIcon(name) {
-    if (!groupIcons[name]) {
-      return undefined;
-    }
-    return iconBaseURL + groupIcons[name];
+    return groupIcons[name] ? iconBaseURL + groupIcons[name] : undefined;
   }
+
   // ================================================================
-  // 10. Managed groups
+  // 9. 远程规则集
   // ================================================================
-  const managedGroups = {
-    "一键代理": true,
-    "国内直连": true,
-    "AI": true,
-    "MEXC": true,
-    "广告拦截": true,
-    "加密货币": true,
-    "Disney": true,
-    "Steam下载": true,
-    "YouTube": true,
-    "Google": true,
-    "GitHub": true,
-    "网络检测": true,
-    "Netflix": true,
-    "Spotify": true,
-    "Steam": true,
-    "Telegram": true,
-    "TikTok": true,
-    "Apple": true,
-    "Microsoft": true,
-    "香港": true,
-    "台湾": true,
-    "日本": true,
-    "新加坡": true,
-    "韩国": true,
-    "菲律宾": true,
-    "美国": true,
-    "加拿大": true,
-    "英国": true,
-    "其他地区": true
-  };
-  // ================================================================
-  // 11. Built-in targets
-  // ================================================================
-  const builtinTargets = {
-    "DIRECT": true,
-    "REJECT": true,
-    "REJECT-DROP": true,
-    "PASS": true,
-    "COMPATIBLE": true,
-    "GLOBAL": true
-  };
-  // ================================================================
-  // 12. Business group detection
-  // ================================================================
-  function isBusinessGroupName(name) {
-    if (!name) {
-      return false;
-    }
-    const text = String(name);
-    const patterns = [
-      /\bai\b/i,
-      /openai/i,
-      /chatgpt/i,
-      /claude/i,
-      /gemini/i,
-      /netflix/i,
-      /disney/i,
-      /disney\+/i,
-      /youtube/i,
-      /google/i,
-      /github/i,
-      /spotify/i,
-      /steam/i,
-      /tiktok/i,
-      /telegram/i,
-      /twitter/i,
-      /x\.com/i,
-      /facebook/i,
-      /instagram/i,
-      /流媒体/i,
-      /媒体/i,
-      /影音/i,
-      /视频/i,
-      /游戏/i,
-      /游戏专用/i,
-      /机场专用/i,
-      /节点分流/i
-    ];
-    for (let i = 0; i < patterns.length; i++) {
-      if (patterns[i].test(text)) {
-        return true;
-      }
-    }
-    return false;
-  }
-  // ================================================================
-  // 13. Auto-select detection
-  // ================================================================
-  function isAutoSelectGroup(name) {
-    if (!name) {
-      return false;
-    }
-    return (
-      /自动选择/i.test(name) ||
-      /auto[\s_-]*select/i.test(name) ||
-      /auto[\s_-]*test/i.test(name) ||
-      /测速/i.test(name)
-    );
-  }
-  // ================================================================
-  // 14. Failover detection
-  // ================================================================
-  function isFailoverGroup(name) {
-    if (!name) {
-      return false;
-    }
-    return (
-      /故障转移/i.test(name) ||
-      /failover/i.test(name) ||
-      /fallback/i.test(name)
-    );
-  }
- // ================================================================
-  // 15. All-node detection
-  // ================================================================
-  function isAllNodeName(name) {
-    if (!name) {
-      return false;
-    }
-    return (
-      /全部节点/i.test(name) ||
-      /所有节点/i.test(name) ||
-      /全部/i.test(name) ||
-      /all[\s_-]*nodes?/i.test(name) ||
-      /all[\s_-]*proxies?/i.test(name)
-    );
-  }
-  function getProxyComposition(group) {
-    const result = {
-      total: 0,
-      actualNodes: 0,
-      groups: 0,
-      builtin: 0,
-      unknown: 0
-    };
-    if (
-      !group ||
-      !Array.isArray(group.proxies)
-    ) {
-      return result;
-    }
-    result.total = group.proxies.length;
-    group.proxies.forEach((item) => {
-      if (!item) {
-        return;
-      }
-      // Actual proxy node
-      if (proxyNames.indexOf(item) !== -1) {
-        result.actualNodes++;
-        return;
-      }
-      // Built-in target
-      if (builtinTargets[item]) {
-        result.builtin++;
-        return;
-      }
-      // Another proxy group
-      const referencedGroup = originalGroups.some((g) => {
-        return (
-          g &&
-          g.name === item
-        );
-      });
-      if (referencedGroup) {
-        result.groups++;
-        return;
-      }
-      result.unknown++;
-    });
-    return result;
-  }
-  function isAllNodesGroup(group) {
-    if (!group || !group.name) {
-      return false;
-    }
-    const name = String(group.name);
-    // Explicit all-node name
-    if (isAllNodeName(name)) {
-      return true;
-    }
-    // Business groups are never treated as all-node groups
-    if (isBusinessGroupName(name)) {
-      return false;
-    }
-    const composition =
-      getProxyComposition(group);
-    if (composition.total === 0) {
-      return false;
-    }
-    // At least two actual nodes
-    if (composition.actualNodes < 2) {
-      return false;
-    }
-    // Actual nodes must represent a meaningful portion
-    const ratio =
-      composition.actualNodes /
-      composition.total;
-    if (ratio < 0.3) {
-      return false;
-    }
-    // Groups containing other groups
-    if (composition.groups > 0) {
-      if (composition.actualNodes >= 5) {
-        return true;
-      }
-      return false;
-    }
-    return true;
-  }
-  // ================================================================
-  // 16. Preserve airport basic groups
-  // ================================================================
-  const preservedGroups = [];
-  originalGroups.forEach((group) => {
-    if (!group || !group.name) {
-      return;
-    }
-    if (managedGroups[group.name]) {
-      return;
-    }
-    const isBasic =
-      isAutoSelectGroup(group.name) ||
-      isFailoverGroup(group.name) ||
-      isAllNodesGroup(group);
-    if (!isBasic) {
-      return;
-    }
-    const copied =
-      JSON.parse(JSON.stringify(group));
-    // Keep airport group visible.
-    delete copied["hidden"];
-    preservedGroups.push(copied);
-  });
-  // ================================================================
-  // 17. Convert airport Auto-Select groups to URL-Test
-  // ================================================================
-  preservedGroups.forEach((group) => {
-    if (!group || !group.name) {
-      return;
-    }
-    if (!isAutoSelectGroup(group.name)) {
-      return;
-    }
-    group.type = "url-test";
-    group.proxies =
-      proxyNames.slice();
-    group.url =
-      "https://www.gstatic.com/generate_204";
-    group.interval = 300;
-    group.timeout = 5000;
-    group.tolerance = 50;
-    group.lazy = true;
-    group["max-failed-times"] = 3;
-    group["expected-status"] = 204;
-    delete group["disable-udp"];
-    delete group["strategy"];
-  });
-  // ================================================================
-  // 18. Remove managed groups from preserved groups
-  // ================================================================
-  const finalPreservedGroups = [];
-  preservedGroups.forEach((group) => {
-    if (
-      group &&
-      group.name &&
-      !managedGroups[group.name]
-    ) {
-      finalPreservedGroups.push(group);
-    }
-  });
-  // ================================================================
-  // 19. Remote Rule Provider base URL
-  // ================================================================
-  const ruleBaseURL =
-    "https://cdn.jsdelivr.net/gh/Elemt/Perfect-Rules@main/Clash/rules/";
-  // ================================================================
-  // 20. Rule Provider factory
-  // ================================================================
+  const ruleBaseURL = "https://cdn.jsdelivr.net/gh/Elemt/Perfect-Rules@main/Clash/rules/";
   function createRuleProvider(filename) {
     return {
       "type": "http",
@@ -513,368 +176,60 @@ const main = (config) => {
       "interval": 86400
     };
   }
-  // ================================================================
-  // 21. Remote Rule Providers
-  // ================================================================
+
   config["rule-providers"] = {
-    "AI":
-      createRuleProvider("ai.yaml"),
-    "YouTube":
-      createRuleProvider("youtube.yaml"),
-    "Google":
-      createRuleProvider("google.yaml"),
-    "GitHub":
-      createRuleProvider("github.yaml"),
-    "Netflix":
-      createRuleProvider("netflix.yaml"),
-    "Disney":
-      createRuleProvider("disney.yaml"),
-    "Ads":
-      createRuleProvider("ads.yaml"),
-    "Crypto":
-      createRuleProvider("crypto.yaml"),
-    "SteamDownload":
-      createRuleProvider("Steam_Download.yaml"),
-    "Spotify":
-      createRuleProvider("spotify.yaml"),
-    "Steam":
-      createRuleProvider("steam.yaml"),
-    "Telegram":
-      createRuleProvider("telegram.yaml"),
-    "TikTok":
-      createRuleProvider("tiktok.yaml"),
-    "Apple":
-      createRuleProvider("apple.yaml"),
-    "Microsoft":
-      createRuleProvider("microsoft.yaml"),
-    "NetworkTest":
-      createRuleProvider("network-test.yaml")
+    "AI": createRuleProvider("ai.yaml"),
+    "YouTube": createRuleProvider("youtube.yaml"),
+    "Google": createRuleProvider("google.yaml"),
+    "GitHub": createRuleProvider("github.yaml"),
+    "Netflix": createRuleProvider("netflix.yaml"),
+    "Disney": createRuleProvider("disney.yaml"),
+    "Spotify": createRuleProvider("spotify.yaml"),
+    "Telegram": createRuleProvider("telegram.yaml"),
+    "Apple": createRuleProvider("apple.yaml"),
+    "Microsoft": createRuleProvider("microsoft.yaml"),
+    "Ads": createRuleProvider("ads.yaml")
   };
+
   // ================================================================
-  // 22. Region detection
+  // 10. 构建严格防直连策略组（绝不包含 DIRECT 选项，断线直接阻断）
   // ================================================================
-  const regionPatterns = {
-    "香港": [
-      /香港/i,
-      /\bHK\b/i,
-      /HKG/i,
-      /Hong\s*Kong/i,
-      /HongKong/i
-    ],
-    "台湾": [
-      /台湾/i,
-      /台灣/i,
-      /\bTW\b/i,
-      /TPE/i,
-      /KHH/i,
-      /\bTSA\b/i,
-      /Taiwan/i,
-      /Taipei/i
-    ],
-    "日本": [
-      /日本/i,
-      /\bJP\b/i,
-      /NRT/i,
-      /HND/i,
-      /KIX/i,
-      /\bCTS\b/i,
-      /FUK/i,
-      /Japan/i,
-      /Tokyo/i,
-      /Osaka/i
-    ],
-    "新加坡": [
-      /新加坡/i,
-      /\bSG\b/i,
-      /\bSIN\b/i,
-      /XSP/i,
-      /Singapore/i
-    ],
-    "韩国": [
-      /韩国/i,
-      /韓國/i,
-      /\bKR\b/i,
-      /ICN/i,
-      /\bGMP\b/i,
-      /\bPUS\b/i,
-      /Korea/i,
-      /Seoul/i
-    ],
-    "菲律宾": [
-      /菲律宾/i,
-      /菲律賓/i,
-      /\bPH\b/i,
-      /\bMNL\b/i,
-      /Philippines?/i,
-      /Manila/i
-    ],
-    "美国": [
-      /美国/i,
-      /\bUS\b/i,
-      /\bUSA\b/i,
-      /LAX/i,
-      /SFO/i,
-      /JFK/i,
-      /SJC/i,
-      /United\s*States/i,
-      /America/i,
-      /Los\s*Angeles/i,
-      /San\s*Jose/i,
-      /New\s*York/i
-    ],
-    "加拿大": [
-      /加拿大/i,
-      /Canada/i,
-      /Toronto/i,
-      /Vancouver/i,
-      /Montreal/i
-    ],
-    "英国": [
-      /英国/i,
-      /\bUK\b/i,
-      /United\s*Kingdom/i,
-      /England/i,
-      /London/i,
-      /Manchester/i
-    ]
-  };
-  function detectRegion(proxyName) {
-    for (const region in regionPatterns) {
-      if (
-        !Object.prototype.hasOwnProperty.call(
-          regionPatterns,
-          region
-        )
-      ) {
-        continue;
-      }
-      const patterns =
-        regionPatterns[region];
-      for (let i = 0; i < patterns.length; i++) {
-        if (patterns[i].test(proxyName)) {
-          return region;
-        }
-      }
-    }
-    return "其他地区";
-  }
-  // ================================================================
-  // 23. Build region node lists
-  // ================================================================
-  const regionNodes = {
-    "香港": [],
-    "台湾": [],
-    "日本": [],
-    "新加坡": [],
-    "韩国": [],
-    "菲律宾": [],
-    "美国": [],
-    "加拿大": [],
-    "英国": [],
-    "其他地区": []
-  };
-  originalProxies.forEach((proxy) => {
-    if (!proxy || !proxy.name) {
-      return;
-    }
-    const region =
-      detectRegion(String(proxy.name));
-    regionNodes[region].push(
-      proxy.name
-    );
-  });
-  // ================================================================
-  // 24. Region order
-  // ================================================================
-  const regionOrder = [
-    "香港",
-    "台湾",
-    "日本",
-    "新加坡",
-    "韩国",
-    "菲律宾",
-    "美国",
-    "加拿大",
-    "英国",
-    "其他地区"
-  ];
-  // ================================================================
-  // 25. Create region URL-Test groups
-  // ================================================================
-  const regionGroups = [];
-  regionOrder.forEach((region) => {
-    const nodes =
-      regionNodes[region];
-    if (
-      !nodes ||
-      nodes.length === 0
-    ) {
-      return;
-    }
-    const group = {
-      "name": region,
-      "type": "url-test",
-      "proxies": nodes,
-      "url":
-        "https://www.gstatic.com/generate_204",
-      "interval": 300,
-      "timeout": 5000,
-      "tolerance": 50,
-      "lazy": true,
-      "max-failed-times": 3,
-      "expected-status": 204
-    };
-    const icon =
-      getGroupIcon(region);
-    if (icon) {
-      group["icon"] = icon;
-    }
-    regionGroups.push(group);
-  });
-  const availableRegions =
-    regionGroups.map((group) => {
-      return group.name;
-    });
-  // ================================================================
-  // 26. Domestic Direct
-  // ================================================================
-  const domesticDirectGroup = {
-    "name": "国内直连",
-    "type": "select",
-    "proxies": [
-      "DIRECT"
-    ]
-  };
-  const domesticIcon =
-    getGroupIcon("国内直连");
-  if (domesticIcon) {
-    domesticDirectGroup["icon"] =
-      domesticIcon;
-  }
-  // ================================================================
-  // 27. One-click Proxy
-  // ================================================================
-  const mainSelector = {
-    "name": "一键代理",
-    "type": "select",
-    "proxies":
-      availableRegions.concat([
-        "国内直连"
-      ])
-  };
-  const mainIcon =
-    getGroupIcon("一键代理");
-  if (mainIcon) {
-    mainSelector["icon"] =
-      mainIcon;
-  }
-  // ================================================================
-  // 28. Service groups
-  // ================================================================
-  // directFirst = true 时默认直连（国内有 CDN 的服务，省流量、更快）
-  function createBusinessGroup(name, directFirst) {
+  const strictProxyOptions = proxyNames.length > 0
+    ? proxyNames.concat(["REJECT"])
+    : ["REJECT"];
+
+  function createSelectGroup(name, proxies) {
     const group = {
       "name": name,
       "type": "select",
-      "proxies": directFirst
-        ? ["国内直连"].concat(availableRegions)
-        : availableRegions.concat(["国内直连"])
+      "proxies": proxies
     };
-    const icon =
-      getGroupIcon(name);
+    const icon = getGroupIcon(name);
     if (icon) {
       group["icon"] = icon;
     }
     return group;
   }
-  const businessGroups = [
-    createBusinessGroup("AI"),
-    createBusinessGroup("加密货币"),
-    createBusinessGroup("YouTube"),
-    createBusinessGroup("Google"),
-    createBusinessGroup("GitHub"),
-    createBusinessGroup("Disney"),
-    createBusinessGroup("Netflix"),
-    createBusinessGroup("Spotify"),
-    createBusinessGroup("Steam下载", true),
-    createBusinessGroup("Steam"),
-    createBusinessGroup("Telegram"),
-    createBusinessGroup("TikTok"),
-    createBusinessGroup("Apple", true),
-    createBusinessGroup("Microsoft", true),
-    createBusinessGroup("网络检测")
+
+  config["proxy-groups"] = [
+    createSelectGroup("一键代理", strictProxyOptions),
+    createSelectGroup("Google", strictProxyOptions),
+    createSelectGroup("Claude", strictProxyOptions),
+    createSelectGroup("ChatGPT", strictProxyOptions),
+    createSelectGroup("GitHub", strictProxyOptions),
+    createSelectGroup("Telegram", strictProxyOptions),
+    createSelectGroup("流媒体", strictProxyOptions),
+    createSelectGroup("Apple", strictProxyOptions),
+    createSelectGroup("Microsoft", strictProxyOptions),
+    createSelectGroup("国内直连", ["DIRECT"]),
+    createSelectGroup("广告拦截", ["REJECT", "DIRECT"])
   ];
+
   // ================================================================
-  // 28.1 MEXC: 台湾节点优先（没有台湾节点时退回一键代理）
-  // ================================================================
-  const mexcProxies = [];
-  if (availableRegions.indexOf("台湾") !== -1) {
-    mexcProxies.push("台湾");
-  }
-  mexcProxies.push("一键代理");
-  // 广告拦截：默认拒绝，误杀时可切到直连
-  businessGroups.unshift({
-    "name": "广告拦截",
-    "type": "select",
-    "proxies": ["REJECT", "DIRECT"],
-    "icon": getGroupIcon("广告拦截")
-  });
-  businessGroups.unshift({
-    "name": "MEXC",
-    "type": "select",
-    "proxies": mexcProxies,
-    "icon": getGroupIcon("MEXC")
-  });
-  // ================================================================
-  // 29. Final proxy-group architecture
-  //
-  //   Airport basic groups
-  //          ↓
-  //   Perfect-Rules service groups
-  //          ↓
-  //   Perfect-Rules region groups
-  //          ↓
-  //   Domestic Direct
-  //          ↓
-  //   One-click Proxy
-  //
-  // ================================================================
-  config["proxy-groups"] =
-    finalPreservedGroups
-      .concat(businessGroups)
-      .concat(regionGroups)
-      .concat([
-        domesticDirectGroup,
-        mainSelector
-      ]);
-  // ================================================================
-  // 30. Routing rules
-  //
-  // Rule Provider order:
-  //
-  // NetworkTest
-  // AI
-  // YouTube
-  // Google
-  // GitHub
-  // Netflix
-  // Spotify
-  // Steam
-  // Telegram
-  // TikTok
-  // Apple
-  // Microsoft
-  // Private
-  // China
-  // MATCH
-  //
-  // YouTube MUST be before Google.
-  //
+  // 11. 路由分流规则（严格按优先级从上到下匹配，断线直接阻断）
   // ================================================================
   config["rules"] = [
-    // --------------------------------------------------------------
-    // Private / LAN
-    // --------------------------------------------------------------
+    // 1. 局域网与中转服务器本身防回环直连
     "DOMAIN-SUFFIX,lan,DIRECT",
     "DOMAIN-SUFFIX,local,DIRECT",
     "DOMAIN-SUFFIX,localhost,DIRECT",
@@ -882,86 +237,94 @@ const main = (config) => {
     "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
     "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve",
     "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
-    // --------------------------------------------------------------
-    // MEXC → 台湾（放在所有规则集和 GEOSITE,cn 之前）
-    // --------------------------------------------------------------
-    "DOMAIN-KEYWORD,mexc,MEXC",
-    // --------------------------------------------------------------
-    // Ads
-    // --------------------------------------------------------------
+    "DOMAIN,ate.wsyun.shop,DIRECT",
+    "IP-CIDR,68.164.12.122/32,DIRECT,no-resolve",
+
+    // 2. 广告拦截
     "RULE-SET,Ads,广告拦截",
-    // --------------------------------------------------------------
-    // Network Test
-    // --------------------------------------------------------------
-    "RULE-SET,NetworkTest,网络检测",
-    // --------------------------------------------------------------
-    // AI
-    // --------------------------------------------------------------
-    "RULE-SET,AI,AI",
-    // --------------------------------------------------------------
-    // Crypto（MEXC 已在前面单独走台湾）
-    // --------------------------------------------------------------
-    "RULE-SET,Crypto,加密货币",
-    // --------------------------------------------------------------
-    // YouTube
-    // --------------------------------------------------------------
-    "RULE-SET,YouTube,YouTube",
-    // --------------------------------------------------------------
-    // Google
-    // --------------------------------------------------------------
+
+    // 3. Claude 独立规则（完整补充版，置于 AI 与 Google 规则集之前确保最高优先级）
+    "GEOSITE,anthropic,Claude",
+    "DOMAIN-SUFFIX,claude.ai,Claude",
+    "DOMAIN-SUFFIX,anthropic.com,Claude",
+    "DOMAIN-SUFFIX,claude.com,Claude",
+    "DOMAIN-SUFFIX,claudeusercontent.com,Claude",
+    "DOMAIN-SUFFIX,claude.app,Claude",
+    "DOMAIN-SUFFIX,claudemcpcontent.com,Claude",
+    "DOMAIN-SUFFIX,clau.de,Claude",
+    "DOMAIN-SUFFIX,claudemcpclient.com,Claude",
+    "DOMAIN-SUFFIX,intercom.io,Claude",
+    "DOMAIN-SUFFIX,intercomcdn.com,Claude",
+    "DOMAIN-SUFFIX,intercomassets.com,Claude",
+    "DOMAIN-SUFFIX,intercom-messenger.com,Claude",
+    "DOMAIN-SUFFIX,siftscience.com,Claude",
+    "DOMAIN-SUFFIX,claude.dev,Claude",
+    "DOMAIN-SUFFIX,claude.site,Claude",
+    "DOMAIN-SUFFIX,claudeacademy.com,Claude",
+    "DOMAIN-SUFFIX,claude.new,Claude",
+    "DOMAIN-SUFFIX,ant.dev,Claude",
+    "DOMAIN-SUFFIX,anthropic.team,Claude",
+    "DOMAIN-SUFFIX,antspace.dev,Claude",
+    "DOMAIN-SUFFIX,chatbotclaude.com,Claude",
+    "DOMAIN-SUFFIX,claudepages.dev,Claude",
+    "DOMAIN-SUFFIX,claudestudio.com,Claude",
+    "DOMAIN-SUFFIX,us5.datadoghq.com,Claude",
+    "DOMAIN-SUFFIX,browser-intake-us5-datadoghq.com,Claude",
+    "DOMAIN-SUFFIX,r.stripe.com,Claude",
+    "DOMAIN-SUFFIX,us.sentry.io,Claude",
+    "DOMAIN-SUFFIX,fcmtoken.googleapis.com,Claude",
+    "DOMAIN-SUFFIX,servd-anthropic-website.b-cdn.net,Claude",
+    "DOMAIN-SUFFIX,anthropic.auth0.com,Claude",
+    "DOMAIN-SUFFIX,anthropic-com.ghost.io,Claude",
+    "DOMAIN-SUFFIX,anthropic.com.cdn.cloudflare.net,Claude",
+    "IP-CIDR,34.8.0.0/16,Claude,no-resolve",
+    "IP-CIDR,160.79.104.0/21,Claude,no-resolve",
+    "IP-CIDR,153.61.208.0/20,Claude,no-resolve",
+    "IP-CIDR,153.61.224.0/22,Claude,no-resolve",
+    // Claude 人机验证 / KYC / 统计防风控关联域名
+    "DOMAIN-SUFFIX,hcaptcha.com,Claude",
+    "DOMAIN-SUFFIX,challenges.cloudflare.com,Claude",
+    "DOMAIN-SUFFIX,withpersona.com,Claude",
+    "DOMAIN-SUFFIX,yoti.com,Claude",
+    "DOMAIN-SUFFIX,statsigapi.net,Claude",
+    "DOMAIN-SUFFIX,cdn.usefathom.com,Claude",
+
+    // 4. ChatGPT / OpenAI 统一固定节点规则
+    "GEOSITE,openai,ChatGPT",
+    "DOMAIN-SUFFIX,chatgpt.com,ChatGPT",
+    "DOMAIN-SUFFIX,openai.com,ChatGPT",
+    "DOMAIN-SUFFIX,oaistatic.com,ChatGPT",
+    "DOMAIN-SUFFIX,oaiusercontent.com,ChatGPT",
+    "RULE-SET,AI,ChatGPT",
+
+    // 5. Google 全系列规则（含 YouTube、Gemini、Antigravity，断线直接阻断）
+    "GEOSITE,google,Google",
+    "GEOSITE,youtube,Google",
+    "DOMAIN-KEYWORD,google,Google",
+    "DOMAIN-KEYWORD,gstatic,Google",
+    "DOMAIN-KEYWORD,googleapis,Google",
+    "DOMAIN-KEYWORD,antigravity,Google",
+    "RULE-SET,YouTube,Google",
     "RULE-SET,Google,Google",
-        // --------------------------------------------------------------
-    // GitHub
-    // --------------------------------------------------------------
+
+    // 6. 其他外网服务分流
     "RULE-SET,GitHub,GitHub",
-    // --------------------------------------------------------------
-    // Netflix
-    // --------------------------------------------------------------
-    "RULE-SET,Disney,Disney",
-    "RULE-SET,Netflix,Netflix",
-    // --------------------------------------------------------------
-    // Spotify
-    // --------------------------------------------------------------
-    "RULE-SET,Spotify,Spotify",
-    // --------------------------------------------------------------
-    // Steam
-    // --------------------------------------------------------------
-    // Steam 下载 CDN 必须在 Steam 前面
-    "RULE-SET,SteamDownload,Steam下载",
-    "RULE-SET,Steam,Steam",
-    // --------------------------------------------------------------
-    // Telegram
-    // --------------------------------------------------------------
     "RULE-SET,Telegram,Telegram",
-    // --------------------------------------------------------------
-    // TikTok
-    // --------------------------------------------------------------
-    "RULE-SET,TikTok,TikTok",
-    // --------------------------------------------------------------
-    // Apple
-    // --------------------------------------------------------------
+    "RULE-SET,Netflix,流媒体",
+    "RULE-SET,Disney,流媒体",
+    "RULE-SET,Spotify,流媒体",
     "RULE-SET,Apple,Apple",
-    // --------------------------------------------------------------
-    // Microsoft
-    // --------------------------------------------------------------
     "RULE-SET,Microsoft,Microsoft",
-    // --------------------------------------------------------------
-    // Private
-    // --------------------------------------------------------------
+
+    // 7. 仅限明确的中国大陆及私有内网走直连
     "GEOSITE,private,国内直连",
     "GEOIP,private,国内直连,no-resolve",
-    // --------------------------------------------------------------
-    // China
-    // --------------------------------------------------------------
     "GEOSITE,cn,国内直连",
     "GEOIP,cn,国内直连,no-resolve",
-    // --------------------------------------------------------------
-    // Final
-    // --------------------------------------------------------------
+
+    // 8. 终极兜底：所有未匹配流量强制走一键代理（组内无 DIRECT，节点异常直接断网）
     "MATCH,一键代理"
   ];
-  // ================================================================
-  // 31. Return generated config
-  // ================================================================
+
   return config;
 };
