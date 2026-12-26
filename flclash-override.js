@@ -25,7 +25,7 @@ const main = (config) => {
   };
 
   // ================================================================
-  // 3. DNS (严格防泄露 + Fake-IP)
+  // 3. DNS (严格防泄露 + Fake-IP + 显式绑定代理出口)
   // ================================================================
   config["dns"] = {
     "enable": true,
@@ -39,6 +39,7 @@ const main = (config) => {
       "+.local",
       "+.localhost",
       "+.home.arpa",
+      "+.wsyun.shop",
       "time.*.com",
       "time.*.gov",
       "pool.ntp.org",
@@ -52,23 +53,27 @@ const main = (config) => {
       "www.msftconnecttest.com",
       "www.msftncsi.com",
       "dns.msftncsi.com",
-      "+.stun.*.*",
-      "+.stun.*.*.*",
       "localhost.ptlogin2.qq.com"
+      // 注意：已移除 +.stun.*.*，防止 WebRTC STUN 绕过 Fake-IP 泄露真实 IP
     ],
     "respect-rules": true,
     "default-nameserver": [
       "223.5.5.5",
       "119.29.29.29"
     ],
+    // 海外 DNS 强制指定走代理，彻底杜绝泄露到本地运营商
     "nameserver": [
-      "https://1.1.1.1/dns-query",
-      "https://8.8.8.8/dns-query"
+      "https://1.1.1.1/dns-query#一键代理",
+      "https://8.8.8.8/dns-query#一键代理"
     ],
     "nameserver-policy": {
       "geosite:cn,private": [
-        "https://223.5.5.5/dns-query",
-        "https://doh.pub/dns-query"
+        "https://223.5.5.5/dns-query#DIRECT",
+        "https://doh.pub/dns-query#DIRECT"
+      ],
+      "+.wsyun.shop": [
+        "https://223.5.5.5/dns-query#DIRECT",
+        "https://doh.pub/dns-query#DIRECT"
       ]
     },
     "proxy-server-nameserver": [
@@ -82,7 +87,7 @@ const main = (config) => {
   };
 
   // ================================================================
-  // 4. TUN 虚拟网卡（开启严格路由，防止断线时流量泄漏至物理网卡）
+  // 4. TUN 虚拟网卡（同时接管 IPv4/IPv6，防止 Windows IPv6 DNS 绕过泄露）
   // ================================================================
   config["tun"] = {
     "enable": true,
@@ -98,6 +103,10 @@ const main = (config) => {
     "mtu": 1500,
     "inet4-address": [
       "172.19.0.1/30"
+    ],
+    // 接管本机 IPv6 流量进入 TUN 后由 ipv6:false 阻断，防止物理网卡偷跑 IPv6 DNS
+    "inet6-address": [
+      "fdfe:dcba:9876::1/126"
     ],
     "auto-redirect": false,
     "disable-icmp-forwarding": true
@@ -229,7 +238,22 @@ const main = (config) => {
   // 11. 路由分流规则（严格按优先级从上到下匹配，断线直接阻断）
   // ================================================================
   config["rules"] = [
-    // 1. 局域网与中转服务器本身防回环直连
+    // 0. 防 DNS 泄露 & 防 WebRTC STUN 泄露 & 防 QUIC 绕过
+    // 拦截 DoT (853) 和浏览器偷连外部 DoH（不影响 Mihomo 自身内核 DNS）
+    "DST-PORT,853,REJECT",
+    "DOMAIN,dns.alidns.com,REJECT",
+    "DOMAIN,doh.pub,REJECT",
+    "DOMAIN,dns.pub,REJECT",
+    "DOMAIN,doh.360.cn,REJECT",
+    // 拦截浏览器的 UDP 443 (QUIC)，强制走标准 TCP HTTPS，防止绕过域名嗅探
+    "AND,((NETWORK,UDP),(DST-PORT,443)),REJECT",
+    // 拦截 WebRTC STUN 探测（保留 UDP 500/4500/3478 以免影响 Wi-Fi Calling / 语音）
+    "DOMAIN-KEYWORD,stun,REJECT",
+    "AND,((NETWORK,UDP),(DST-PORT,19302)),REJECT",
+    // 如果这台电脑不需要 FaceTime/语音走 3478，可取消下面这行注释实现更彻底的 STUN 拦截：
+    // "AND,((NETWORK,UDP),(DST-PORT,3478)),REJECT",
+
+    // 1. 局域网与全部中转服务器本身防回环直连
     "DOMAIN-SUFFIX,lan,DIRECT",
     "DOMAIN-SUFFIX,local,DIRECT",
     "DOMAIN-SUFFIX,localhost,DIRECT",
@@ -237,7 +261,7 @@ const main = (config) => {
     "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
     "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve",
     "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
-    "DOMAIN,ate.wsyun.shop,DIRECT",
+    "DOMAIN-SUFFIX,wsyun.shop,DIRECT",
     "IP-CIDR,68.164.12.122/32,DIRECT,no-resolve",
 
     // 2. 广告拦截
