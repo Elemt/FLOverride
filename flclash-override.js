@@ -40,6 +40,7 @@ const main = (config) => {
       "+.localhost",
       "+.home.arpa",
       "+.wsyun.shop",
+      "+.crchi.com",
       "time.*.com",
       "time.*.gov",
       "pool.ntp.org",
@@ -72,6 +73,10 @@ const main = (config) => {
         "https://doh.pub/dns-query#DIRECT"
       ],
       "+.wsyun.shop": [
+        "https://223.5.5.5/dns-query#DIRECT",
+        "https://doh.pub/dns-query#DIRECT"
+      ],
+      "+.crchi.com": [
         "https://223.5.5.5/dns-query#DIRECT",
         "https://doh.pub/dns-query#DIRECT"
       ]
@@ -262,6 +267,7 @@ const main = (config) => {
     "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve",
     "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
     "DOMAIN-SUFFIX,wsyun.shop,DIRECT",
+    "DOMAIN-SUFFIX,crchi.com,DIRECT",
     "IP-CIDR,68.164.12.122/32,DIRECT,no-resolve",
 
     // 2. 广告拦截
